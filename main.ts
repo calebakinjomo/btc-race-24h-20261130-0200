@@ -64,8 +64,10 @@ const SL_BPS = -75n; // hard stop
 
 const MAX_SLIPPAGE_BPS = 200;
 
-// Scales for CBBTC/USDC (read from hello at runtime; these are the fallbacks
-// used only to turn a position's cost back into a price).
+// Fallback scales for CBBTC/USDC, used only if hello does not carry the
+// symbol (it always does in a real run). The live scales are read from
+// hello at runtime, so the cost-to-price conversion below stays correct
+// even if a future race lists the symbol at different scales.
 const QTY_SCALE = 8n;
 const PRICE_SCALE = 5n;
 const QUOTE_SCALE = 6n;
@@ -106,10 +108,17 @@ await runBars({
     const havePos = pos !== undefined && pos.qty > 0n;
     if (havePos && !inPos) {
       inPos = true;
-      // price = cost * 10^(qty+price scales) / (qty * 10^quote scale).
+      // price = cost * 10^(qty+price scales) / (qty * 10^quote scale),
+      // with the scales taken from hello (falling back to the constants
+      // above if the symbol is somehow absent from the universe).
+      const sym = state.symbols.get(SYMBOL);
+      const qtyScale = sym === undefined ? QTY_SCALE : BigInt(sym.qty_scale);
+      const priceScale =
+        sym === undefined ? PRICE_SCALE : BigInt(sym.price_scale);
+      const quoteScale = BigInt(state.hello.capital.quote_scale);
       entryPrice =
-        (pos.cost * 10n ** (QTY_SCALE + PRICE_SCALE)) /
-        (pos.qty * 10n ** QUOTE_SCALE);
+        (pos.cost * 10n ** (qtyScale + priceScale)) /
+        (pos.qty * 10n ** quoteScale);
       peakClose = close;
     }
     if (!havePos && inPos) inPos = false;
