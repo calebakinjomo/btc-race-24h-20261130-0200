@@ -142,7 +142,9 @@ await runBars({
     }
 
     // ---- entries ---------------------------------------------------------
-    if (n < MIN_HISTORY || n >= ENDGAME_BARS) return orders;
+    // n counts bars seen, so n > ENDGAME_BARS is the first bar past the
+    // endgame line (bar index 1320): no new buys in the last two hours.
+    if (n < MIN_HISTORY || n > ENDGAME_BARS) return orders;
     if (n - lastSellBar < COOLDOWN_BARS) return orders;
     if (r25 === null) return orders;
     if (r25 >= ENTRY_RET_BPS) {
